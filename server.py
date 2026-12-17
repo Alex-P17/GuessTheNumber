@@ -1,6 +1,6 @@
 import socket
 
-from easyguessthenumber import GuessGame, handle_message
+from guessthenumber import GuessGame, handle_message, session_summary
 
 HOST = "127.0.0.1"
 PORT = 5000
@@ -8,24 +8,31 @@ PORT = 5000
 
 def handle_client(conn, addr):
     
-    print(f"Client conectat: {addr}")
+    print(f"Client connected: {addr}")
     game = GuessGame()   
 
     
-    reader = conn.makefile("r", encoding="utf-8")
+    reader = conn.makefile("r", encoding="utf-8", errors="replace")
     for line in reader:          
         line = line.strip()
         if line == "":
             continue
 
         print(f"{addr} -> {line}")
+
+        if line.upper() == "QUIT":
+            summary = session_summary(game)
+            print(f"{addr} <- {summary}")
+            conn.sendall((summary + "\n").encode("utf-8"))
+            break
+
         response = handle_message(game, line)
         print(f"{addr} <- {response}")
 
         conn.sendall((response + "\n").encode("utf-8"))
 
     reader.close()
-    print(f"Client deconectat: {addr}")
+    print(f"Client disconnected: {addr}")
 
 
 def main():
@@ -36,7 +43,7 @@ def main():
     server.listen()
     
     server.settimeout(1.0)
-    print(f"Serverul asculta pe {HOST}:{PORT} (Ctrl+C ca sa-l opresti)")
+    print(f"Server listening on {HOST}:{PORT}")
 
     try:
         while True:
@@ -50,9 +57,9 @@ def main():
                 try:
                     handle_client(conn, addr)
                 except ConnectionResetError:
-                    print(f"Conexiunea cu {addr} s-a intrerupt brusc")
+                    print(f"Connection with {addr} was reset.")
     except KeyboardInterrupt:
-        print("\nServer oprit.")
+        print("\nServer stopped.")
     finally:
         server.close()
 
